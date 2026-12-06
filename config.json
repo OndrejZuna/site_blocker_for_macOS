@@ -171,6 +171,10 @@
     }
   },
   "forbidden_hours": {
+    "youtube.com": {
+      "start": "23:00",
+      "end": "06:00"
+    },
     "linkedin.com": {
       "start": "23:00",
       "end": "06:00"

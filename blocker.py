@@ -391,22 +391,24 @@ def sites_to_block(config, state, now, groups):
     return sites
 
 
-def write_status(config, state, groups, sites):
+def write_status(config, state, groups, sites, now=None):
     """Publish what tabguard needs: per site its domains, apps, whether it is
-    blocked right now, and minutes left (None for forbidden-hours-only)."""
+    blocked right now (and whether that is forbidden hours), and minutes left
+    (None for forbidden-hours-only)."""
+    now = now or datetime.datetime.now()
     out = {}
     for site, g in groups.items():
         used = float(state["minutes_used"].get(site, 0.0))
         out[site] = {"limit": g["limit"], "used": round(used, 2),
                      "remaining": round(max(0.0, g["limit"] - used), 2),
-                     "blocked": site in sites, "domains": sorted(g["domains"]),
-                     "apps": apps_for(config, site)}
+                     "blocked": site in sites, "forbidden": forbidden_now(config, site, now),
+                     "domains": sorted(g["domains"]), "apps": apps_for(config, site)}
     for raw in config["forbidden_hours"]:
         site = normalise(raw)
         if site not in out:
             out[site] = {"limit": None, "used": None, "remaining": None,
-                         "blocked": site in sites, "domains": [site],
-                         "apps": apps_for(config, site)}
+                         "blocked": site in sites, "forbidden": forbidden_now(config, site, now),
+                         "domains": [site], "apps": apps_for(config, site)}
     atomic_write(STATUS_FILE, json.dumps({"ts": time.time(), "date": state["date"],
                                           "sites": out}, indent=2))
 
@@ -658,7 +660,7 @@ def run_cycle(now=None):
     changed = apply_blocks(config, sites, redirects)
     save_state(state)
     try:
-        write_status(config, state, groups, sites)
+        write_status(config, state, groups, sites, now)
     except OSError as e:
         log(f"WARNING: cannot write status.json: {e}")
     return sites, redirects, changed

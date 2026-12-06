@@ -61,6 +61,17 @@ class ConfigTests(unittest.TestCase):
         cfg = json.loads((ROOT / "config.json").read_text())
         self.assertEqual(b.validate_config(cfg), [])
 
+    def test_shipped_config_blocks_youtube_and_linkedin_at_night(self):
+        cfg = json.loads(json.dumps(b.DEFAULT_CONFIG))
+        cfg.update(json.loads((ROOT / "config.json").read_text()))
+        state = b.new_state("2026-12-06")
+        for hour, blocked in [(22, False), (23, True), (3, True), (6, False)]:
+            now = dt.datetime(2026, 12, 6, hour, 30)
+            groups = b.limited_groups(cfg, state)
+            sites = b.sites_to_block(cfg, state, now, groups)
+            for site in ("youtube.com", "youtu.be", "ytimg.com", "linkedin.com", "licdn.com"):
+                self.assertEqual(site in sites, blocked, f"{site} at {hour}:30")
+
     def test_catches_mistakes(self):
         bad = {"always_blocked": ["not a domain"], "time_limited": {"youtube.com": {"daily_minutes": "30"}},
                "forbidden_hours": {"tiktok.com": {"start": "25:00", "end": "6"}}, "typo": 1}
@@ -141,11 +152,20 @@ class LimitTests(unittest.TestCase):
 
     def test_status_file_for_tabguard(self):
         groups, sites = self.step(0, OPEN)
-        b.write_status(self.cfg, self.state, groups, sites)
+        b.write_status(self.cfg, self.state, groups, sites, self.now)
         s = json.loads(b.STATUS_FILE.read_text())["sites"]
         self.assertEqual(s["youtube.com"]["remaining"], 30)
         self.assertEqual(s["youtube.com"]["apps"], ["YouTube"])
         self.assertIsNone(s["netflix.com"]["remaining"])
+        self.assertFalse(s["youtube.com"]["forbidden"])
+
+    def test_status_marks_forbidden_hours(self):
+        self.now = dt.datetime(2026, 12, 6, 23, 30)
+        groups, sites = self.step(0, OPEN)
+        b.write_status(self.cfg, self.state, groups, sites, self.now)
+        s = json.loads(b.STATUS_FILE.read_text())["sites"]["youtube.com"]
+        self.assertTrue(s["blocked"] and s["forbidden"])
+        self.assertEqual(s["remaining"], 30)
 
 
 class StateTests(unittest.TestCase):
@@ -260,11 +280,12 @@ class TabGuardTests(unittest.TestCase):
         g.running_apps = lambda names: self.running & names
         self.status(blocked=False, remaining=30)
 
-    def status(self, blocked, remaining):
+    def status(self, blocked, remaining, forbidden=False):
         g.STATUS_FILE.write_text(json.dumps({"sites": {
             "youtube.com": {"domains": ["youtube.com", "youtu.be", "ytimg.com"], "apps": ["YouTube"],
-                            "blocked": blocked, "remaining": remaining},
-            "netflix.com": {"domains": ["netflix.com"], "apps": [], "blocked": True, "remaining": None}}}))
+                            "blocked": blocked, "forbidden": forbidden, "remaining": remaining},
+            "netflix.com": {"domains": ["netflix.com"], "apps": [], "blocked": True,
+                            "forbidden": True, "remaining": None}}}))
 
     def report(self):
         return json.loads(g.TABS_FILE.read_text())
@@ -315,6 +336,14 @@ class TabGuardTests(unittest.TestCase):
         text = " ".join(self.windows)
         self.assertIn("Time's up", text)
         self.assertIn("forbidden hours", text)
+
+    def test_limited_site_closed_at_night_says_forbidden_hours(self):
+        self.status(blocked=True, remaining=20, forbidden=True)
+        self.tabs = [("chrome", "5", "9", "https://www.youtube.com/")]
+        g.Guard().step(now=1000)
+        self.assertEqual(len(self.closed), 1)
+        self.assertNotIn("Time's up", " ".join(self.windows))
+        self.assertIn("forbidden hours", " ".join(self.windows))
 
     def test_low_time_notifications(self):
         guard = g.Guard()

@@ -146,6 +146,7 @@ def load_sites():
             sites[site] = {"domains": set(v.get("domains") or [site]),
                            "apps": set(v.get("apps") or []),
                            "blocked": bool(v.get("blocked")),
+                           "forbidden": bool(v.get("forbidden")),
                            "remaining": v.get("remaining")}
     except (OSError, ValueError, AttributeError):
         pass
@@ -154,8 +155,8 @@ def load_sites():
         for section in ("time_limited", "forbidden_hours"):
             for raw, opts in (cfg.get(section) or {}).items():
                 site = _norm(raw)
-                s = sites.setdefault(site, {"domains": {site}, "apps": set(),
-                                            "blocked": False, "remaining": None})
+                s = sites.setdefault(site, {"domains": {site}, "apps": set(), "blocked": False,
+                                            "forbidden": False, "remaining": None})
                 if isinstance(opts, dict):
                     s["domains"] |= {_norm(d) for d in opts.get("domains", []) if isinstance(d, str)}
                     s["apps"] |= {a for a in opts.get("apps", []) if isinstance(a, str)}
@@ -273,7 +274,7 @@ class Guard:
             quit_apps(apps)
         for site in sorted({s for s, _ in doomed_tabs} | set(doomed_apps)):
             log(f"closed {site}: blocked")
-            if sites[site]["remaining"] is None:
+            if sites[site]["forbidden"] or sites[site]["remaining"] is None:
                 show_window(f"{nice(site)} is blocked during forbidden hours.")
             else:
                 show_window(f"Time's up — your daily {nice(site)} time is used.\n\n"

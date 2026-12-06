@@ -12,7 +12,7 @@ A system-wide website blocker for macOS. It works in every browser with no exten
 
 ## Setup
 
-Requires macOS and admin rights. `config.json` comes with a ready-made list: social media, adult sites, gambling, games and time-wasters, with YouTube and LinkedIn time-limited and streaming services blocked at night.
+Requires macOS and admin rights. `config.json` comes with a ready-made list: social media, adult sites, gambling, games and time-wasters, with YouTube and LinkedIn time-limited, and YouTube, LinkedIn and streaming services blocked at night (23:00–06:00).
 
 ```sh
 git clone <this repo> site-blocker && cd site-blocker
@@ -63,7 +63,7 @@ Edit `config.json` in this folder, then run `sudo sh install.sh`. The installer 
 - Minutes count **only while the site is open**: a tab in Chrome or Safari, or one of its `apps` running. A background tab counts too, so close it to pause the timer.
 - When you open it, a window says the **timer has started** and how much time is left. Notifications come at 5 and 1 minutes left.
 - At 0 it's a **hard stop**. Every domain in the group is blocked until midnight, open tabs are closed, apps are quit, and a window tells you why.
-- `forbidden_hours` sites are blocked inside their window, and their open tabs and apps get closed when it starts.
+- `forbidden_hours` sites are blocked inside their window, and their open tabs and apps get closed when it starts. A site can be in both sections: at night its whole group (e.g. `ytimg.com`, the YouTube app) is blocked even with minutes left, and the minutes don't count down.
 
 ### Why it's hard to get around
 
