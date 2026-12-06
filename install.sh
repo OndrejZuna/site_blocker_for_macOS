@@ -46,24 +46,7 @@ mkdir -p /usr/local/bin
 ln -sf "$APP_DIR/blocker.py" "$BIN"
 sudo -u "$USER_NAME" mkdir -p "$USER_DATA" "$USER_HOME/Library/LaunchAgents"
 
-# 4. One-time migration from the old ~/.site-blocker layout.
-OLD="$USER_HOME/.site-blocker"
-if [ -d "$OLD" ]; then
-    if [ -f "$OLD/state.json" ] && [ ! -f "$APP_DIR/state.json" ]; then
-        say "Carrying over today's usage"
-        install -o root -g wheel -m 644 "$OLD/state.json" "$APP_DIR/state.json"
-    fi
-    TRASH="$USER_HOME/.Trash/site-blocker-old-$(date +%Y%m%d-%H%M%S)"
-    say "Moving old $OLD to the Trash"
-    mkdir -p "$USER_HOME/.Trash"
-    mv "$OLD" "$TRASH"
-fi
-# The old firewall (pf) layer is unused unless pf.conf still loads it.
-if ! grep -q siteblocker /etc/pf.conf 2>/dev/null; then
-    rm -f /etc/pf.anchors/com.siteblocker /etc/pf.anchors/com.ips
-fi
-
-# 5. launchd jobs.
+# 4. launchd jobs.
 cat > "$DAEMON_PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -119,7 +102,7 @@ chown "$USER_NAME":staff "$AGENT_PLIST"
 chmod 644 "$AGENT_PLIST"
 plutil -lint "$DAEMON_PLIST" "$AGENT_PLIST" >/dev/null || die "generated plist is invalid"
 
-# 6. Start both. bootstrap can briefly fail right after bootout, so retry.
+# 5. Start both. bootstrap can briefly fail right after bootout, so retry.
 start() {
     i=0
     until launchctl bootstrap "$1" "$2" 2>/dev/null; do

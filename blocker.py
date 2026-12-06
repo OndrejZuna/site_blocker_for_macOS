@@ -257,7 +257,6 @@ def load_state(today):
         state["fail_closed"] = True
         return state
 
-    data.pop("unblocked_since", None)          # older format
     if not isinstance(data.get("limits"), dict):
         data["limits"] = {}
     data.setdefault("last_tick", "")

@@ -37,7 +37,7 @@ Edit `config.json` in this folder, then run `sudo sh install.sh`. The installer 
 
 ```jsonc
 {
-  "always_blocked": ["reddit.com", "instagram.com"],
+  "always_blocked": ["instagram.com", "tiktok.com"],
 
   "time_limited": {
     "youtube.com": {
@@ -91,7 +91,7 @@ On first start, macOS asks whether **python3** may control Safari and Google Chr
 ## Limits
 
 - DNS-over-HTTPS set to a custom provider in a browser skips the subdomain blocking. Exact-name blocking still works.
-- Firefox tabs are not monitored. Firefox isn't installed.
+- Only Safari and Google Chrome (including its web apps) are monitored. Other browsers are still blocked when time runs out, but their open tabs aren't counted or closed.
 - Anyone with `sudo` can, in the end, turn it off. That is what `pause.sh` is for.
 
 ## Development

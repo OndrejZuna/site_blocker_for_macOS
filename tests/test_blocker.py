@@ -37,7 +37,7 @@ g.log = lambda msg: None
 
 YT_DOMAINS = ["youtu.be", "ytimg.com"]
 CFG = {
-    "always_blocked": ["reddit.com"],
+    "always_blocked": ["instagram.com"],
     "time_limited": {"youtube.com": {"daily_minutes": 30, "domains": YT_DOMAINS,
                                      "apps": ["YouTube"]}},
     "forbidden_hours": {"youtube.com": {"start": "23:00", "end": "06:00"},
@@ -63,7 +63,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_catches_mistakes(self):
         bad = {"always_blocked": ["not a domain"], "time_limited": {"youtube.com": {"daily_minutes": "30"}},
-               "forbidden_hours": {"x.com": {"start": "25:00", "end": "6"}}, "typo": 1}
+               "forbidden_hours": {"tiktok.com": {"start": "25:00", "end": "6"}}, "typo": 1}
         problems = " | ".join(b.validate_config(bad))
         for needle in ("not a valid domain", "daily_minutes", "start must be HH:MM",
                        "end must be HH:MM", "unknown setting 'typo'"):
@@ -71,9 +71,9 @@ class ConfigTests(unittest.TestCase):
 
     def test_broken_file_keeps_last_good(self):
         b.CONFIG_FILE.write_text(json.dumps(CFG))
-        self.assertEqual(b.load_config()["always_blocked"], ["reddit.com"])
+        self.assertEqual(b.load_config()["always_blocked"], ["instagram.com"])
         b.CONFIG_FILE.write_text("{ broken")
-        self.assertEqual(b.load_config()["always_blocked"], ["reddit.com"])
+        self.assertEqual(b.load_config()["always_blocked"], ["instagram.com"])
 
 
 class LimitTests(unittest.TestCase):
@@ -115,7 +115,7 @@ class LimitTests(unittest.TestCase):
         for _ in range(70):
             _, sites = self.step(0.5, OPEN)
         self.assertEqual(self.used(), 30)
-        self.assertTrue({"youtube.com", "youtu.be", "ytimg.com", "reddit.com"} <= sites)
+        self.assertTrue({"youtube.com", "youtu.be", "ytimg.com", "instagram.com"} <= sites)
 
     def test_loosening_waits_until_tomorrow(self):
         self.step(0, OPEN)
@@ -162,13 +162,6 @@ class StateTests(unittest.TestCase):
         state = b.load_state("2026-12-06")
         b.tick_usage(config(), state, NOON, CLOSED)
         self.assertEqual(state["minutes_used"]["youtube.com"], 30)
-
-    def test_old_format_migrates(self):
-        b.STATE_FILE.write_text(json.dumps({"date": "2026-12-06", "minutes_used": {"youtube.com": 3},
-                                            "unblocked_since": {}}))
-        state = b.load_state("2026-12-06")
-        self.assertNotIn("unblocked_since", state)
-        self.assertEqual(state["minutes_used"]["youtube.com"], 3)
 
 
 class MonitorTests(unittest.TestCase):
@@ -220,10 +213,10 @@ class HostsTests(unittest.TestCase):
         self.assertEqual(b.HOSTS_FILE.read_text(), "127.0.0.1 localhost\n")
 
     def test_unterminated_block_does_not_duplicate(self):
-        b.HOSTS_FILE.write_text(f"127.0.0.1 localhost\n\n{b.MARKER_START}\n127.0.0.1 x.com\n")
+        b.HOSTS_FILE.write_text(f"127.0.0.1 localhost\n\n{b.MARKER_START}\n127.0.0.1 tiktok.com\n")
         b.update_hosts({"youtube.com"}, True, {})
         self.assertEqual(b.HOSTS_FILE.read_text().count(b.MARKER_START), 1)
-        self.assertNotIn("x.com", b.HOSTS_FILE.read_text())
+        self.assertNotIn("tiktok.com", b.HOSTS_FILE.read_text())
 
 
 class ResolverTests(unittest.TestCase):
@@ -231,14 +224,14 @@ class ResolverTests(unittest.TestCase):
         b.RESOLVER_DIR = Path(tempfile.mkdtemp(dir=TMP))
 
     def test_sync(self):
-        (b.RESOLVER_DIR / "reddit.com").write_text("nameserver 10.0.0.2\n")   # the user's own
-        self.assertTrue(b.sync_resolvers({"youtube.com", "ytimg.com", "reddit.com", "bad name"}))
+        (b.RESOLVER_DIR / "instagram.com").write_text("nameserver 10.0.0.2\n")   # the user's own
+        self.assertTrue(b.sync_resolvers({"youtube.com", "ytimg.com", "instagram.com", "bad name"}))
         self.assertEqual(b.managed_resolvers(), {"youtube.com", "ytimg.com"})
-        self.assertEqual((b.RESOLVER_DIR / "reddit.com").read_text(), "nameserver 10.0.0.2\n")
+        self.assertEqual((b.RESOLVER_DIR / "instagram.com").read_text(), "nameserver 10.0.0.2\n")
         self.assertFalse(b.sync_resolvers({"youtube.com", "ytimg.com"}))
         self.assertTrue(b.sync_resolvers({"youtube.com"}))
         self.assertFalse((b.RESOLVER_DIR / "ytimg.com").exists())
-        self.assertTrue((b.RESOLVER_DIR / "reddit.com").exists())
+        self.assertTrue((b.RESOLVER_DIR / "instagram.com").exists())
 
 
 class SinkholeTests(unittest.TestCase):
